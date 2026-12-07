@@ -12,6 +12,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, StrictInt
 from .admin_activity import router as admin_activity_router
 from .da3_identity import router as da3_identity_router
+from .da1_identity import router as da1_identity_router
 from .accounts import (
     database,
     identity,
@@ -565,4 +566,5 @@ async def handle_request_validation(request: Request, exc: RequestValidationErro
 
 app.include_router(account_router)
 app.include_router(da3_identity_router)
+app.include_router(da1_identity_router)
 app.include_router(admin_activity_router)
