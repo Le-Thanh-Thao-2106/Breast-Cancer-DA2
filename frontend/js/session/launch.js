@@ -35,6 +35,8 @@ async function completeLaunch() {
     }
 
     await accountRequest("exchange", { code, verifier: attempt.verifier });
+    sessionStorage.setItem("bc_launch_completed", "1");
+    sessionStorage.setItem("bc_launch_completed", "1");
     location.replace("index.html");
 }
 

@@ -51,7 +51,7 @@ function storeVerifiedProfile(token, user, checkedAt = Date.now()) {
 function returnToSignIn() {
     clearBreastCareSession();
     document.body.classList.remove("account-ready");
-    location.replace(IDENTITY_CENTER + "/login.html");
+    location.replace("/launch.html");
 }
 
 async function accountRequest(path, body) {
