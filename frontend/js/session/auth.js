@@ -1,6 +1,7 @@
 const BREASTCARE_API = "https://breast-cancer-da2-api.onrender.com";
 const BREASTCARE_SESSION_KEY = "bc_session_token";
 const BREASTCARE_PROFILE_KEY = "bc_verified_profile";
+const BREASTCARE_REAUTH_KEY = "bc_require_login";
 const PROFILE_REFRESH_MS = 5 * 60 * 1000;
 const IDENTITY_CENTER = "https://identity-center.onrender.com";
 let breastCareUser = null;
@@ -84,12 +85,13 @@ async function accountRequest(path, body) {
     return data;
 }
 
-async function logoutBreastCare() {
+async function leaveBreastCare(mode) {
     const request = fetchBreastCare("/account/logout", {
         method: "POST",
         signal: AbortSignal.timeout(5000),
     });
     clearBreastCareSession();
+    sessionStorage.setItem(BREASTCARE_REAUTH_KEY, "1");
     document.body.classList.remove("account-ready");
     const message = document.getElementById("accountLoading");
     message.hidden = false;
@@ -97,9 +99,17 @@ async function logoutBreastCare() {
     try {
         await request;
     } catch {
-        // The Identity Center login page also ends its previous portal session.
+        // The exit page can also end the current portal session.
     }
-    location.replace(IDENTITY_CENTER + "/login.html");
+    location.replace(IDENTITY_CENTER + "/session-exit.html?app=da2&mode=" + mode);
+}
+
+function logoutBreastCare() {
+    return leaveBreastCare("logout");
+}
+
+function switchBreastCareAccount() {
+    return leaveBreastCare("switch");
 }
 
 function showBreastCareAccount(user) {

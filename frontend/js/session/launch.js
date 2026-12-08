@@ -19,6 +19,7 @@ async function prepareLaunch() {
         state,
         code_challenge: base64url(new Uint8Array(digest)),
     });
+    if (sessionStorage.getItem(BREASTCARE_REAUTH_KEY)) query.set("prompt", "login");
     location.replace(`${IDENTITY_CENTER}/?${query}`);
 }
 
@@ -35,7 +36,7 @@ async function completeLaunch() {
     }
 
     await accountRequest("exchange", { code, verifier: attempt.verifier });
-    sessionStorage.setItem("bc_launch_completed", "1");
+    sessionStorage.removeItem(BREASTCARE_REAUTH_KEY);
     sessionStorage.setItem("bc_launch_completed", "1");
     location.replace("index.html");
 }

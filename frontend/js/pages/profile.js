@@ -32,7 +32,7 @@ bindAccountForm(profilePasswordForm, document.getElementById("passwordMessage"),
     document.getElementById("passwordMessage").textContent = "Đã đổi mật khẩu.";
 });
 
-document.getElementById("switchAccount").addEventListener("click", logoutBreastCare);
+document.getElementById("switchAccount").addEventListener("click", switchBreastCareAccount);
 
 document.addEventListener("bc:account-ready", ({ detail: user }) => {
     const name = user.full_name || user.email || "Người dùng";
