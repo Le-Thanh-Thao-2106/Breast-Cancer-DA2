@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from .accounts import (
     SignInCode, active_portal, database, digest, no_store,
-    require_identity_json, session_token, token_pattern, validate_json,
+    require_identity_json, session_seconds, session_token, token_pattern, validate_json,
 )
 
 router = APIRouter(prefix="/account/portal/da1")
@@ -77,12 +77,14 @@ def exchange(body: SignInCode, request: Request, response: Response):
               AND p.token_hash = h.portal_token_hash AND p.account_id = h.account_id
               AND p.expires_at > clock_timestamp() AND a.id = h.account_id
               AND permission.account_id = a.id AND permission.app = 'da1' AND permission.allowed
-            RETURNING a.id, a.full_name, EXTRACT(EPOCH FROM p.expires_at)::bigint AS expires_at
-        """, (digest(body.code), challenge)).fetchone()
+            RETURNING a.id, a.full_name, EXTRACT(EPOCH FROM p.expires_at)::bigint AS expires_at,
+                floor(EXTRACT(EPOCH FROM p.expires_at) * 1000)::bigint - %s AS authenticated_at_ms
+        """, (digest(body.code), challenge, session_seconds * 1000)).fetchone()
         if not account:
             raise HTTPException(401, "Mã DA1 đã hết hạn hoặc không hợp lệ.")
     no_store(response)
     return {
         "account_id": str(account["id"]), "display_name": account["full_name"] or "Người dùng Iris",
         "expires_at": account["expires_at"],
+        "authenticated_at_ms": account["authenticated_at_ms"],
     }
