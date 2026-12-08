@@ -7,7 +7,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from .accounts import (
     PasswordChange, SignInCode, active_portal, count_attempts, database, digest,
@@ -136,10 +136,53 @@ def workspace(body: WorkspaceRequest, response: Response):
         experiments = db.execute("""
             SELECT title, recorded_at, metrics, count(*) OVER () AS total
             FROM public.experiment_history WHERE project_code = 'DA3'
+              AND source_id NOT LIKE 'activity/%'
             ORDER BY recorded_at DESC, source_id LIMIT 50
         """).fetchall()
     return {"users": users[:25], "has_more": len(users) > 25, "user_count": count,
             "experiment_count": experiments[0]["total"] if experiments else 0, "experiments": experiments}
+
+
+DA3_ACTIONS = {
+    "select_station": "Chọn trạm quan trắc",
+    "history_range": "Đổi khoảng thời gian quan trắc",
+    "download_csv": "Yêu cầu tải CSV",
+    "replay_play": "Phát hoặc tạm dừng dữ liệu",
+    "replay_jump": "Chọn mốc giờ phát lại",
+    "evaluate_peaks": "Yêu cầu đánh giá đỉnh PM2.5",
+    "model_filter": "Đổi chế độ xem kết quả mô hình",
+}
+
+
+class DA3ActivityEvent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    event_id: UUID
+    account_id: UUID
+    action: Literal["select_station", "history_range", "download_csv", "replay_play", "replay_jump",
+                    "evaluate_peaks", "model_filter"]
+    recorded_at: AwareDatetime
+
+
+class DA3ActivityBatch(BaseModel):
+    events: list[DA3ActivityEvent] = Field(min_length=1, max_length=100)
+
+
+@router.post("/activity", status_code=204, dependencies=[Depends(require_da3_client)])
+def store_activity(body: DA3ActivityBatch, response: Response):
+    with database() as db:
+        with db.cursor() as cursor:
+            cursor.executemany("""
+                INSERT INTO public.experiment_history
+                    (project_code, source_id, profile_id, recorded_at, title, metrics)
+                VALUES ('DA3', %s, (SELECT id FROM public.profiles WHERE id = %s), %s, %s,
+                        jsonb_build_object('kind', 'activity', 'action', %s::text))
+                ON CONFLICT (project_code, source_id) DO NOTHING
+            """, [
+                ("activity/" + str(event.event_id), event.account_id, event.recorded_at,
+                 DA3_ACTIONS[event.action], event.action)
+                for event in body.events
+            ])
+    no_store(response)
 
 
 class DA3PasswordChange(PasswordChange):
