@@ -148,5 +148,6 @@ CREATE TABLE IF NOT EXISTS breastcare_private.experiment_sync_state (
     captured_at timestamptz NOT NULL
 );
 REVOKE ALL ON breastcare_private.experiment_sync_state FROM PUBLIC, anon, authenticated;
+ALTER TABLE breastcare_private.experiment_sync_state ENABLE ROW LEVEL SECURITY;
 
 COMMIT;
