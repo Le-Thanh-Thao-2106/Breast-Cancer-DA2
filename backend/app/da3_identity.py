@@ -4,6 +4,7 @@ import os
 from base64 import urlsafe_b64encode
 from secrets import compare_digest, token_urlsafe
 from typing import Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
@@ -26,6 +27,13 @@ def configured_secret():
     if len(secret) < 32:
         raise HTTPException(503, "DA3 chưa được kết nối với Identity Center.")
     return secret
+
+
+def require_da3_client(request: Request):
+    secret = configured_secret()
+    if not compare_digest(request.headers.get("X-DA3-Client", "").encode(), secret.encode()):
+        raise HTTPException(403, "Ứng dụng không có quyền truy cập dữ liệu DA3.")
+    validate_json(request)
 
 
 @router.post("/launch", dependencies=[Depends(require_identity_json)])
@@ -86,3 +94,48 @@ def exchange(body: SignInCode, request: Request, response: Response):
         "account_id": str(account["id"]), "display_name": account["full_name"] or account["email"],
         "expires_at": account["expires_at"],
     }
+
+
+class WorkspaceRequest(BaseModel):
+    account_id: UUID
+    view: Literal["profile", "admin"] = "profile"
+    search: str = Field("", max_length=100)
+    offset: int = Field(0, ge=0, le=10000)
+
+
+@router.post("/workspace", dependencies=[Depends(require_da3_client)])
+def workspace(body: WorkspaceRequest, response: Response):
+    admin_id = (os.getenv("DA3_ADMIN_USER_ID") or os.getenv("DA2_ADMIN_USER_ID", "")).strip().lower()
+    is_admin = str(body.account_id) == admin_id
+    if body.view == "admin" and not is_admin:
+        raise HTTPException(403, "Tài khoản không có quyền quản trị DA3.")
+    members = """
+        FROM breastcare_private.app_permissions permission
+        JOIN public.profiles p ON p.id = permission.account_id
+        WHERE permission.app = 'da3' AND permission.allowed
+    """
+    with database() as db:
+        profile = db.execute(
+            "SELECT p.id, p.full_name, p.email, p.created_at " + members + " AND p.id = %s",
+            (body.account_id,),
+        ).fetchone()
+        if not profile:
+            raise HTTPException(403, "Tài khoản chưa được cấp quyền vào DA3.")
+        no_store(response)
+        if body.view == "profile":
+            return {"profile": profile, "is_admin": is_admin}
+        users = db.execute(
+            "SELECT p.full_name, p.email, p.created_at, (p.id::text = %s) AS is_admin " + members + """
+            AND (%s = '' OR strpos(lower(p.full_name), lower(%s)) > 0
+                         OR strpos(lower(p.email), lower(%s)) > 0)
+            ORDER BY p.created_at DESC, p.id LIMIT 26 OFFSET %s
+            """, (admin_id, body.search, body.search, body.search, body.offset),
+        ).fetchall()
+        count = db.execute("SELECT count(*) AS total " + members).fetchone()["total"]
+        experiments = db.execute("""
+            SELECT title, recorded_at, metrics, count(*) OVER () AS total
+            FROM public.experiment_history WHERE project_code = 'DA3'
+            ORDER BY recorded_at DESC, source_id LIMIT 50
+        """).fetchall()
+    return {"users": users[:25], "has_more": len(users) > 25, "user_count": count,
+            "experiment_count": experiments[0]["total"] if experiments else 0, "experiments": experiments}
