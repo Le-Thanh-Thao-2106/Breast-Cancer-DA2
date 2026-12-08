@@ -10,7 +10,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from .accounts import (
-    SignInCode, active_portal, database, digest, no_store,
+    PasswordChange, SignInCode, active_portal, count_attempts, database, digest,
+    hash_password, no_store, verify_password,
     require_identity_json, session_token, token_pattern, validate_json,
 )
 
@@ -139,3 +140,31 @@ def workspace(body: WorkspaceRequest, response: Response):
         """).fetchall()
     return {"users": users[:25], "has_more": len(users) > 25, "user_count": count,
             "experiment_count": experiments[0]["total"] if experiments else 0, "experiments": experiments}
+
+
+class DA3PasswordChange(PasswordChange):
+    account_id: UUID
+
+
+@router.post("/password", status_code=204, dependencies=[Depends(require_da3_client)])
+def change_da3_password(body: DA3PasswordChange, response: Response):
+    account_id = str(body.account_id)
+    count_attempts(("password_change", account_id, 10))
+    with database() as db:
+        account = db.execute("""
+            SELECT a.password_hash
+            FROM breastcare_private.accounts a
+            JOIN breastcare_private.app_permissions permission
+                ON permission.account_id = a.id AND permission.app = 'da3' AND permission.allowed
+            WHERE a.id = %s FOR NO KEY UPDATE OF a
+        """, (body.account_id,)).fetchone()
+        if not account:
+            raise HTTPException(403, "Tài khoản chưa được cấp quyền vào DA3.")
+        if not verify_password(account["password_hash"], body.current_password):
+            raise HTTPException(400, "Mật khẩu hiện tại không đúng.")
+        db.execute("UPDATE breastcare_private.accounts SET password_hash = %s WHERE id = %s",
+                   (hash_password(body.password), body.account_id))
+        db.execute("DELETE FROM breastcare_private.portal_sessions WHERE account_id = %s", (body.account_id,))
+        db.execute("DELETE FROM breastcare_private.sessions WHERE account_id = %s", (body.account_id,))
+        db.execute("DELETE FROM breastcare_private.sign_in_codes WHERE account_id = %s", (body.account_id,))
+    no_store(response)
