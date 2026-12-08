@@ -19,7 +19,11 @@ async function prepareLaunch() {
         state,
         code_challenge: base64url(new Uint8Array(digest)),
     });
-    if (sessionStorage.getItem(BREASTCARE_REAUTH_KEY)) query.set("prompt", "login");
+    const reauthAfter = sessionStorage.getItem(BREASTCARE_REAUTH_KEY);
+    if (reauthAfter) {
+        query.set("prompt", "login");
+        if (/^[0-9]{13}$/.test(reauthAfter)) query.set("reauth_after", reauthAfter);
+    }
     location.replace(`${IDENTITY_CENTER}/?${query}`);
 }
 

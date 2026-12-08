@@ -91,7 +91,7 @@ async function leaveBreastCare(mode) {
         signal: AbortSignal.timeout(5000),
     });
     clearBreastCareSession();
-    sessionStorage.setItem(BREASTCARE_REAUTH_KEY, "1");
+    sessionStorage.setItem(BREASTCARE_REAUTH_KEY, String(Date.now()));
     document.body.classList.remove("account-ready");
     const message = document.getElementById("accountLoading");
     message.hidden = false;

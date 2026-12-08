@@ -126,7 +126,7 @@ def workspace(body: WorkspaceRequest, response: Response):
         if body.view == "profile":
             return {"profile": profile, "is_admin": is_admin}
         users = db.execute(
-            "SELECT p.full_name, p.email, p.created_at, (p.id::text = %s) AS is_admin " + members + """
+            "SELECT p.id::text AS id, p.full_name, p.email, p.created_at, (p.id::text = %s) AS is_admin " + members + """
             AND (%s = '' OR strpos(lower(p.full_name), lower(%s)) > 0
                          OR strpos(lower(p.email), lower(%s)) > 0)
             ORDER BY p.created_at DESC, p.id LIMIT 26 OFFSET %s

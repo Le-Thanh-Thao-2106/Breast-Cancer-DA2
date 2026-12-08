@@ -375,6 +375,7 @@ def portal_profile(request: Request, response: Response):
     with database() as db:
         portal = active_portal(db, token_hash)
         profile = portal_profile_payload(portal, portal_permission(db, portal["account_id"]))
+        profile["authenticated_at_ms"] = int(portal["expires_at"].timestamp() * 1000) - session_seconds * 1000
     no_store(response)
     return profile
 
