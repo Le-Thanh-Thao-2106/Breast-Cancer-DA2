@@ -13,5 +13,5 @@ if (identityEntry || location.pathname === "/" || (home && !launchCompleted && !
     sessionStorage.removeItem("bc_launch_attempt");
     location.replace(identityEntry
         ? "https://identity-center.onrender.com/" + identityEntry + ".html"
-        : "/launch.html");
+        : "/login.html");
 }
