@@ -293,8 +293,14 @@ def hash_password(password):
         return hasher.hash(password)
 
 
+def require_legacy_account_writes():
+    if os.environ.get("BREASTCARE_ACCOUNT_WRITES_FROZEN", "").strip().lower() == "true":
+        raise HTTPException(503, "Đăng ký và đổi mật khẩu đang được chuyển sang Identity Center.")
+
+
 @router.post("/register", status_code=201, dependencies=[Depends(require_identity_json)])
 def register(body: Registration, request: Request, response: Response):
+    require_legacy_account_writes()
     count_attempts(("register_ip", request.client.host if request.client else "unknown", 20))
     password_hash = hash_password(body.password)
     try:
@@ -506,6 +512,7 @@ def logout(request: Request, response: Response):
 def change_password(
     body: PasswordChange, request: Request, response: Response, user=Depends(identity)
 ):
+    require_legacy_account_writes()
     count_attempts(("password_change", user["sub"], 10))
     token_hash = session_token(request)
     with database() as db:
