@@ -12,7 +12,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from .accounts import (
     PasswordChange, SignInCode, active_portal, count_attempts, database, digest,
     hash_password, no_store, verify_password,
-    require_identity_json, session_token, token_pattern, validate_json,
+    require_identity_json, require_legacy_account_writes, session_token, token_pattern, validate_json,
 )
 
 router = APIRouter(prefix="/account/portal/da3")
@@ -191,6 +191,7 @@ class DA3PasswordChange(PasswordChange):
 
 @router.post("/password", status_code=204, dependencies=[Depends(require_da3_client)])
 def change_da3_password(body: DA3PasswordChange, response: Response):
+    require_legacy_account_writes()
     account_id = str(body.account_id)
     count_attempts(("password_change", account_id, 10))
     with database() as db:

@@ -12,6 +12,6 @@ if (identityEntry || location.pathname === "/" || (home && !launchCompleted && !
     sessionStorage.removeItem("bc_sign_in_attempt");
     sessionStorage.removeItem("bc_launch_attempt");
     location.replace(identityEntry
-        ? "https://identity-center.onrender.com/" + identityEntry + ".html"
+        ? "https://thanhthao-identity-sso.onrender.com/" + identityEntry + ".html"
         : "/login.html");
 }

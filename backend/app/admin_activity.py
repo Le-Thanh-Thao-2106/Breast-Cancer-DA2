@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 
 from .accounts import database, identity, require_admin
+from . import sso_sessions
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 PageSize = Annotated[int, Query(ge=1, le=100)]
@@ -18,12 +19,25 @@ def verify_admin(user=Depends(identity)):
 Admin = Annotated[dict, Depends(verify_admin)]
 
 
+def member_source(db) -> str:
+    if not sso_sessions.authority_url():
+        return "breastcare_private.accounts"
+    sso_sessions.prepare_schema(db)
+    return """(
+        SELECT id, full_name, email, created_at FROM breastcare_private.sso_members
+        UNION ALL
+        SELECT a.id, a.full_name, a.email, a.created_at FROM breastcare_private.accounts a
+        WHERE NOT EXISTS (SELECT 1 FROM breastcare_private.sso_members m WHERE m.id = a.id)
+    ) AS members"""
+
+
 @router.get("/activity/overview")
 def activity_overview(user: Admin):
     with database() as db:
-        return db.execute("""
+        members = member_source(db)
+        return db.execute(f"""
             select
-                (select count(*) from breastcare_private.accounts) as total_users,
+                (select count(*) from {members}) as total_users,
                 count(*) as total_sessions,
                 coalesce(sum(sample_count), 0) as total_samples
             from public.bc_analysis_sessions
@@ -40,20 +54,21 @@ def list_users(
     search = q.strip()
     admin_id = os.environ.get("DA2_ADMIN_USER_ID", "").strip().lower()
     with database() as db:
+        members = member_source(db)
         totals = db.execute(
-            """
+            f"""
             select count(*) as total
-            from breastcare_private.accounts
+            from {members}
             where strpos(lower(full_name), lower(%s)) > 0
                or strpos(lower(email), lower(%s)) > 0
         """,
             (search, search),
         ).fetchone()
         users = db.execute(
-            """
+            f"""
             with page as (
                 select id, full_name, email, created_at
-                from breastcare_private.accounts
+                from {members}
                 where strpos(lower(full_name), lower(%s)) > 0
                    or strpos(lower(email), lower(%s)) > 0
                 order by created_at desc, id

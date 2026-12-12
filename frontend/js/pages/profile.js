@@ -1,36 +1,9 @@
 
 const profilePasswordForm = document.getElementById("passwordForm");
-
-function setPasswordVisible(button, visible) {
-    const field = document.getElementById(button.dataset.passwordToggle);
-    const label = field.labels[0].textContent.toLowerCase();
-    field.type = visible ? "text" : "password";
-    button.setAttribute("aria-pressed", String(visible));
-    button.setAttribute("aria-label", (visible ? "Ẩn " : "Hiển thị ") + label);
-}
-
-profilePasswordForm.querySelectorAll("[data-password-toggle]").forEach((button) => {
-    button.addEventListener("click", () => setPasswordVisible(
-        button, button.getAttribute("aria-pressed") !== "true"
-    ));
-});
-
-bindAccountForm(profilePasswordForm, document.getElementById("passwordMessage"), async () => {
-    const password = document.getElementById("newPassword").value;
-    if (password !== document.getElementById("confirmNewPassword").value) {
-        throw new Error("Mật khẩu mới và mật khẩu nhập lại không khớp.");
-    }
-
-    await accountRequest("password", {
-        current_password: document.getElementById("currentPassword").value,
-        password,
-    });
-    profilePasswordForm.reset();
-    profilePasswordForm.querySelectorAll("[data-password-toggle]").forEach(
-        (button) => setPasswordVisible(button, false)
-    );
-    document.getElementById("passwordMessage").textContent = "Đã đổi mật khẩu.";
-});
+const passwordLink = document.createElement("a");
+passwordLink.href = IDENTITY_CENTER;
+passwordLink.textContent = "Đổi mật khẩu tại Identity Center ↗";
+profilePasswordForm.replaceWith(passwordLink);
 
 document.getElementById("switchAccount").addEventListener("click", switchBreastCareAccount);
 

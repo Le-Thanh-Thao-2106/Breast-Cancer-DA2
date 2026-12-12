@@ -8,3 +8,8 @@ services:
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     autoDeploy: true
+    envVars:
+      - key: BREASTCARE_SSO_URL
+        value: https://thanhthao-identity-sso.onrender.com
+      - key: DA2_IDENTITY_SECRET
+        sync: false

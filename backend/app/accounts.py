@@ -20,6 +20,8 @@ from psycopg import errors
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field, field_validator
 
+from . import sso_sessions
+
 router = APIRouter(prefix="/account")
 logger = logging.getLogger(__name__)
 hasher = PasswordHasher()
@@ -165,6 +167,10 @@ def identity(request: Request):
     require_browser_origin(request)
     token_hash = session_token(request)
     with database() as db:
+        if sso_sessions.authority_url():
+            person = sso_sessions.read_session(db, token_hash)
+            if person:
+                return person
         ensure_portal_schema(db)
         user = db.execute(
             """
@@ -293,8 +299,14 @@ def hash_password(password):
         return hasher.hash(password)
 
 
+def require_legacy_account_writes():
+    if os.environ.get("BREASTCARE_ACCOUNT_WRITES_FROZEN", "").strip().lower() == "true":
+        raise HTTPException(503, "Đăng ký và đổi mật khẩu đang được chuyển sang Identity Center.")
+
+
 @router.post("/register", status_code=201, dependencies=[Depends(require_identity_json)])
 def register(body: Registration, request: Request, response: Response):
+    require_legacy_account_writes()
     count_attempts(("register_ip", request.client.host if request.client else "unknown", 20))
     password_hash = hash_password(body.password)
     try:
@@ -440,6 +452,12 @@ def portal_logout(request: Request, response: Response):
 def exchange_sign_in_code(body: SignInCode, request: Request, response: Response):
     if request.headers.get("origin") != web_origin:
         raise HTTPException(403, "Chỉ BreastCare có thể nhận phiên đăng nhập.")
+    if sso_sessions.authority_url():
+        profile = sso_sessions.exchange_code(body.code, body.verifier)
+        with database() as db:
+            token = sso_sessions.create_session(db, profile)
+        no_store(response)
+        return {"session_token": token}
     code_hash = digest(body.code)
     challenge = urlsafe_b64encode(digest(body.verifier)).rstrip(b"=")
     with database() as db:
@@ -488,6 +506,8 @@ def profile(response: Response, user=Depends(identity)):
 def logout(request: Request, response: Response):
     token_hash = session_token(request)
     with database() as db:
+        if sso_sessions.authority_url():
+            sso_sessions.delete_session(db, token_hash)
         ensure_portal_schema(db)
         db.execute(
             """
@@ -506,6 +526,9 @@ def logout(request: Request, response: Response):
 def change_password(
     body: PasswordChange, request: Request, response: Response, user=Depends(identity)
 ):
+    if sso_sessions.authority_url():
+        raise HTTPException(409, "Mở Identity Center để đổi mật khẩu.")
+    require_legacy_account_writes()
     count_attempts(("password_change", user["sub"], 10))
     token_hash = session_token(request)
     with database() as db:
