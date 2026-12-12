@@ -10,4 +10,6 @@ create table if not exists breastcare_private.da4_handoffs (
 create index if not exists breastcare_da4_handoffs_expiry_idx
     on breastcare_private.da4_handoffs (expires_at);
 
+alter table breastcare_private.da4_handoffs enable row level security;
+
 revoke all on breastcare_private.da4_handoffs from public, anon, authenticated;
