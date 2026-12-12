@@ -452,12 +452,6 @@ def portal_logout(request: Request, response: Response):
 def exchange_sign_in_code(body: SignInCode, request: Request, response: Response):
     if request.headers.get("origin") != web_origin:
         raise HTTPException(403, "Chỉ BreastCare có thể nhận phiên đăng nhập.")
-    if sso_sessions.authority_url():
-        profile = sso_sessions.exchange_code(body.code, body.verifier)
-        with database() as db:
-            token = sso_sessions.create_session(db, profile)
-        no_store(response)
-        return {"session_token": token}
     code_hash = digest(body.code)
     challenge = urlsafe_b64encode(digest(body.verifier)).rstrip(b"=")
     with database() as db:
@@ -492,6 +486,17 @@ def exchange_sign_in_code(body: SignInCode, request: Request, response: Response
                 401, "Mã truy cập không hợp lệ hoặc đã hết hạn. Vui lòng mở lại ứng dụng."
             )
         token = open_app_session(db, portal)
+    no_store(response)
+    return {"session_token": token}
+
+
+@router.post("/sso/exchange", dependencies=[Depends(require_json)])
+def exchange_independent_code(body: SignInCode, request: Request, response: Response):
+    if request.headers.get("origin") != web_origin:
+        raise HTTPException(403, "Chỉ BreastCare có thể nhận phiên đăng nhập.")
+    profile = sso_sessions.exchange_code(body.code, body.verifier)
+    with database() as db:
+        token = sso_sessions.create_session(db, profile)
     no_store(response)
     return {"session_token": token}
 

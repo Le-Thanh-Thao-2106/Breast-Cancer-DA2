@@ -42,7 +42,7 @@ def test_new_sso_issues_a_local_breastcare_session(monkeypatch):
 
     with TestClient(app) as browser:
         monkeypatch.setattr(sso_sessions.httpx, "post", authority)
-        login = browser.post("/account/exchange", json={"code": code, "verifier": verifier}, headers={"Origin": web_origin})
+        login = browser.post("/account/sso/exchange", json={"code": code, "verifier": verifier}, headers={"Origin": web_origin})
         assert login.status_code == 200
         token = login.json()["session_token"]
         with psycopg.connect(test_database, row_factory=dict_row) as db:
@@ -54,4 +54,4 @@ def test_new_sso_issues_a_local_breastcare_session(monkeypatch):
 
         monkeypatch.setattr(sso_sessions.httpx, "post", unavailable)
         assert browser.get("/account/profile", headers={"Origin": web_origin, "Authorization": f"Bearer {token}"}).status_code == 200
-        assert browser.post("/account/exchange", json={"code": code, "verifier": verifier}, headers={"Origin": web_origin}).status_code == 503
+        assert browser.post("/account/sso/exchange", json={"code": code, "verifier": verifier}, headers={"Origin": web_origin}).status_code == 503

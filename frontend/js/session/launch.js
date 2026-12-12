@@ -39,7 +39,7 @@ async function completeLaunch() {
         throw new Error("Yêu cầu mở BreastCare đã hết hiệu lực. Vui lòng chọn lại ứng dụng.");
     }
 
-    await accountRequest("exchange", { code, verifier: attempt.verifier });
+    await accountRequest("sso/exchange", { code, verifier: attempt.verifier });
     sessionStorage.removeItem(BREASTCARE_REAUTH_KEY);
     sessionStorage.setItem("bc_launch_completed", "1");
     location.replace("index.html");
