@@ -817,3 +817,5 @@ html[data-theme="dark"] .workspace {
     background: var(--workspace-surface);
     color: var(--workspace-text);
 }
+
+.workspace .profile-security .workspace-password-field:focus-within { outline: 2px solid var(--workspace-accent); }

@@ -8,7 +8,7 @@
         <link rel="stylesheet" href="css/modern.css" />
         <link rel="stylesheet" href="css/studio.css" />
         <link rel="stylesheet" href="css/components.css" />
-        <link rel="stylesheet" href="css/workspace-layout.css?v=fast-navigation-1" />
+        <link rel="stylesheet" href="css/workspace-layout.css?v=password-2" />
     </head>
     <body class="workspace">
         <p id="accountLoading" role="status" hidden></p>
@@ -47,14 +47,15 @@
                                 </button>
                             </div>
                         </section>
-                        <div class="workspace-panel-grid">
+                        <div class="profile-security">
                             <section class="content-card">
                                 <h2 class="workspace-card-title">
                                     <span class="workspace-icon" aria-hidden="true">♙</span>Bảo mật
                                     tài khoản
                                 </h2>
                                 <h3>Đổi mật khẩu</h3>
-                                <form id="passwordForm" class="workspace-password">
+                                <p class="workspace-note">Mật khẩu dùng chung cho cả 4 dự án. Sau khi lưu, bạn cần đăng nhập lại.</p>
+                                <form id="passwordForm" method="post" class="workspace-password">
                                     <label for="currentPassword">Mật khẩu hiện tại</label>
                                     <div class="workspace-password-field">
                                         <input
@@ -119,40 +120,6 @@
                                     <p id="passwordMessage" role="status"></p>
                                 </form>
                             </section>
-                            <section class="content-card">
-                                <h2 class="workspace-card-title">
-                                    <span class="workspace-icon" aria-hidden="true">⚿</span>Phiên
-                                    đăng nhập Identity Center
-                                </h2>
-                                <div class="workspace-session-state">
-                                    <strong>Phiên hiện tại</strong>
-                                    <span id="profileSessionState" class="workspace-state"
-                                        >Đang xác minh</span
-                                    >
-                                </div>
-                                <div class="workspace-session-app">
-                                    <span>Ứng dụng đang dùng</span>
-                                    <strong>BreastCare</strong>
-                                </div>
-                                <div class="workspace-actions">
-                                    <a
-                                        class="workspace-button"
-                                        href="https://thanhthao-identity-sso.onrender.com/"
-                                        >Mở Identity Center ↗</a
-                                    >
-                                    <button
-                                        type="button"
-                                        class="workspace-secondary"
-                                        id="switchAccount"
-                                    >
-                                        Đổi tài khoản
-                                    </button>
-                                </div>
-                                <p class="workspace-note">
-                                    Chọn ứng dụng trong Identity Center nếu ứng dụng đó đã tích hợp
-                                    đăng nhập.
-                                </p>
-                            </section>
                         </div>
                         <section class="content-card workspace-activity-row">
                             <h2>
@@ -181,7 +148,7 @@
         </div>
         <script src="js/session/auth.js?v=independent-sso-2"></script>
         <script src="js/session/user-storage.js?v=portal-1"></script>
-        <script src="js/pages/profile.js?v=independent-sso-1"></script>
+        <script src="js/pages/profile.js?v=password-2"></script>
         <script src="js/shared/navigation.js"></script>
         <script src="js/shared/theme.js"></script>
     </body>

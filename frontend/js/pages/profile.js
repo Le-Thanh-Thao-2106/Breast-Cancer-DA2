@@ -1,21 +1,57 @@
+const passwordForm = document.getElementById("passwordForm");
+const passwordMessage = document.getElementById("passwordMessage");
+const currentPassword = document.getElementById("currentPassword");
+const newPassword = document.getElementById("newPassword");
+const confirmation = document.getElementById("confirmNewPassword");
 
-const profilePasswordForm = document.getElementById("passwordForm");
-const passwordLink = document.createElement("a");
-passwordLink.href = IDENTITY_CENTER;
-passwordLink.textContent = "Đổi mật khẩu tại Identity Center ↗";
-profilePasswordForm.replaceWith(passwordLink);
+function reveal(button, visible) {
+    const field = document.getElementById(button.dataset.passwordToggle);
+    field.type = visible ? "text" : "password";
+    button.setAttribute("aria-pressed", String(visible));
+    button.setAttribute("aria-label", (visible ? "Ẩn " : "Hiện ") + field.labels[0].textContent.toLowerCase());
+}
 
-document.getElementById("switchAccount").addEventListener("click", switchBreastCareAccount);
+const toggles = passwordForm.querySelectorAll("[data-password-toggle]");
+for (const button of toggles) {
+    button.addEventListener("click", () => reveal(button, button.getAttribute("aria-pressed") !== "true"));
+}
+
+bindAccountForm(passwordForm, passwordMessage, async () => {
+    if (newPassword.value !== confirmation.value) {
+        confirmation.focus();
+        throw new Error("Mật khẩu nhập lại chưa khớp.");
+    }
+    if (currentPassword.value === newPassword.value) {
+        newPassword.focus();
+        throw new Error("Hãy chọn mật khẩu khác mật khẩu hiện tại.");
+    }
+    const session = activeSessionToken();
+    const body = { current_password: currentPassword.value, password: newPassword.value };
+    passwordForm.reset();
+    toggles.forEach(button => reveal(button, false));
+    try {
+        await accountRequest("password", body);
+    } catch (error) {
+        if (error.status === 401) return returnToSignIn();
+        if (!error.status) throw new Error("Mất kết nối. Vui lòng kiểm tra lại trước khi thử tiếp.");
+        throw error;
+    }
+    if (activeSessionToken() !== session) return;
+    clearBreastCareSession();
+    sessionStorage.setItem(BREASTCARE_REAUTH_KEY, String(Date.now()));
+    passwordForm.hidden = true;
+    const message = document.getElementById("accountLoading");
+    document.body.classList.remove("account-ready");
+    message.hidden = false;
+    message.textContent = "Đã đổi mật khẩu. Vui lòng đăng nhập lại bằng mật khẩu mới.";
+    setTimeout(() => location.replace("/launch.html"), 1800);
+});
 
 document.addEventListener("bc:account-ready", ({ detail: user }) => {
     window.ltOwner=user.site_owner===true;
     const name = user.full_name || user.email || "Người dùng";
     document.getElementById("profileName").textContent = name;
     document.getElementById("profileEmail").textContent = user.email || "";
-
-    const state = document.getElementById("profileSessionState");
-    state.textContent = "Đang hoạt động";
-    state.dataset.active = "true";
 
     try {
         const items = JSON.parse(localStorage.getItem(getUserHistoryKey()) || "[]");
