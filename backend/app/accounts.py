@@ -5,11 +5,12 @@ from contextlib import contextmanager
 from hashlib import sha256
 from urllib.parse import urlsplit
 
+import httpx
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from psycopg import errors
 from psycopg.rows import dict_row
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from . import sso_sessions
 
@@ -134,4 +135,43 @@ def logout(request: Request, response: Response):
     token_hash = session_token(request)
     with database() as db:
         sso_sessions.delete_session(db, token_hash)
+    no_store(response)
+
+
+class PasswordUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    current_password: str = Field(min_length=1, max_length=128, repr=False)
+    password: str = Field(min_length=8, max_length=128, repr=False)
+
+
+@router.post("/password", status_code=204, dependencies=[Depends(require_json)])
+def update_password(body: PasswordUpdate, response: Response, user=Depends(identity)):
+    """Only Identity Center verifies and stores the shared password."""
+    secret = os.getenv("DA2_IDENTITY_SECRET", "")
+    origin = sso_sessions.authority_url()
+    if len(secret) < 32 or not origin.startswith("https://"):
+        raise HTTPException(503, "Chưa kết nối được Identity Center.")
+    if body.current_password == body.password:
+        raise HTTPException(400, "Hãy chọn mật khẩu khác mật khẩu hiện tại.")
+    try:
+        result = httpx.post(
+            origin + "/account/portal/breastcare/password",
+            headers={"X-DA2-Client": secret},
+            json={"account_id": user["sub"], **body.model_dump()},
+            timeout=20,
+        )
+    except httpx.HTTPError:
+        raise HTTPException(503, "Chưa nhận được xác nhận. Nếu cần, hãy đăng nhập lại bằng mật khẩu mới.") from None
+    failures = {
+        400: "Mật khẩu hiện tại không đúng.",
+        403: "Không có quyền đổi mật khẩu qua BreastCare.",
+        422: "Thông tin mật khẩu không hợp lệ.",
+        429: "Đã thử quá nhiều lần. Vui lòng thử lại sau.",
+    }
+    if result.status_code in failures:
+        raise HTTPException(result.status_code, failures[result.status_code])
+    if result.status_code != 204:
+        raise HTTPException(503, "Identity Center tạm thời không khả dụng.")
+    with database() as db:
+        db.execute("DELETE FROM breastcare_private.sso_sessions WHERE account_id = %s", (user["sub"],))
     no_store(response)
