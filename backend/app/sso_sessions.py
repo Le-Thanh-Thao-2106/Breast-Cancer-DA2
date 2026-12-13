@@ -33,16 +33,19 @@ def authority_url():
 
 
 def prepare_schema(db):
-    if db.execute("SELECT to_regclass('breastcare_private.sso_sessions') IS NOT NULL AS ready").fetchone()["ready"]:
+    if db.execute("SELECT EXISTS(SELECT FROM information_schema.columns WHERE table_schema='breastcare_private' AND table_name='sso_members' AND column_name='site_owner') AND to_regclass('breastcare_private.sso_sessions') IS NOT NULL AS ready").fetchone()["ready"]:
         return
     db.execute("SELECT pg_advisory_xact_lock(592140513)")
     db.execute(SCHEMA)
+    db.execute("ALTER TABLE breastcare_private.sso_members ADD COLUMN IF NOT EXISTS app_admin boolean, ADD COLUMN IF NOT EXISTS site_owner boolean DEFAULT false")
 
 
 class IdentityProfile(BaseModel):
     account_id: UUID
     email: str = Field(min_length=3, max_length=254)
     display_name: str = Field(min_length=1, max_length=160)
+    app_admin: bool | None = None
+    site_owner: bool = False
     expires_at: int = Field(gt=0, lt=4_102_444_800)
 
 
@@ -73,10 +76,10 @@ def create_session(db, profile):
         raise HTTPException(401, "Phiên Identity Center đã hết hạn.")
     db.execute(
         """
-        INSERT INTO breastcare_private.sso_members (id, email, full_name) VALUES (%s, %s, %s)
-        ON CONFLICT (id) DO UPDATE SET email = excluded.email, full_name = excluded.full_name
+        INSERT INTO breastcare_private.sso_members (id, email, full_name, app_admin, site_owner) VALUES (%s, %s, %s, %s, %s)
+        ON CONFLICT (id) DO UPDATE SET email = excluded.email, full_name = excluded.full_name, app_admin=excluded.app_admin, site_owner=excluded.site_owner
         """,
-        (profile.account_id, profile.email, profile.display_name),
+        (profile.account_id, profile.email, profile.display_name, profile.app_admin, profile.site_owner),
     )
     db.execute("DELETE FROM breastcare_private.sso_sessions WHERE expires_at <= now()")
     token = token_urlsafe(32)
@@ -91,7 +94,7 @@ def read_session(db, token_hash):
     prepare_schema(db)
     return db.execute(
         """
-        SELECT u.id::text AS sub, u.email, u.full_name
+        SELECT u.id::text AS sub, u.email, u.full_name, u.app_admin, u.site_owner
         FROM breastcare_private.sso_sessions s JOIN breastcare_private.sso_members u ON s.account_id = u.id
         WHERE s.token_hash = %s AND s.expires_at > clock_timestamp()
         """,

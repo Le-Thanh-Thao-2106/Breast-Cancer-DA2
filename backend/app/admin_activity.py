@@ -22,9 +22,9 @@ Admin = Annotated[dict, Depends(verify_admin)]
 def member_source(db) -> str:
     sso_sessions.prepare_schema(db)
     return """(
-        SELECT id, full_name, email, created_at FROM breastcare_private.sso_members
+        SELECT id, full_name, email, created_at, app_admin FROM breastcare_private.sso_members
         UNION ALL
-        SELECT a.id, a.full_name, a.email, a.created_at FROM breastcare_private.accounts a
+        SELECT a.id, a.full_name, a.email, a.created_at, null::boolean FROM breastcare_private.accounts a
         WHERE NOT EXISTS (SELECT 1 FROM breastcare_private.sso_members m WHERE m.id = a.id)
     ) AS members"""
 
@@ -65,14 +65,14 @@ def list_users(
         users = db.execute(
             f"""
             with page as (
-                select id, full_name, email, created_at
+                select id, full_name, email, created_at, app_admin
                 from {members}
                 where strpos(lower(full_name), lower(%s)) > 0
                    or strpos(lower(email), lower(%s)) > 0
                 order by created_at desc, id
                 limit %s offset %s
             )
-            select id, full_name, email, created_at, id::text = %s as is_admin,
+            select id, full_name, email, created_at, coalesce(app_admin,id::text = %s) as is_admin,
                    (
                        select count(*) from public.bc_analysis_sessions s
                        where s.user_id = page.id::text

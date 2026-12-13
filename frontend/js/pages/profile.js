@@ -8,6 +8,7 @@ profilePasswordForm.replaceWith(passwordLink);
 document.getElementById("switchAccount").addEventListener("click", switchBreastCareAccount);
 
 document.addEventListener("bc:account-ready", ({ detail: user }) => {
+    window.ltOwner=user.site_owner===true;
     const name = user.full_name || user.email || "Người dùng";
     document.getElementById("profileName").textContent = name;
     document.getElementById("profileEmail").textContent = user.email || "";

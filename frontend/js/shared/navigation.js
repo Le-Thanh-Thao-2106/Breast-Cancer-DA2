@@ -139,8 +139,21 @@ function showBreastCareAccountAvatar(data) {
 
 document.addEventListener("bc:account-ready", ({ detail: user }) => {
     try {
+        window.ltOwner=user.site_owner===true;
         showBreastCareAccountAvatar(localStorage.getItem("bc_avatar_" + user.sub));
     } catch {
         // Avatar storage is optional.
     }
 });
+
+if (!document.getElementById('lt-menu')) {
+    const account = document.querySelector('.user-profile');
+    if (account) {
+        const slot = document.createElement('span');
+        slot.id = 'lt-menu';
+        account.before(slot);
+        const menu = document.createElement('script');
+        menu.src = 'js/shared/launcher.js';
+        document.head.append(menu);
+    }
+}

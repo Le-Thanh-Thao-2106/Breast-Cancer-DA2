@@ -85,6 +85,8 @@ def digest(value):
 
 
 def is_admin(user):
+    if user.get("app_admin") is not None:
+        return user["app_admin"] is True
     return user["sub"] == os.environ.get("DA2_ADMIN_USER_ID", "").strip().lower()
 
 
