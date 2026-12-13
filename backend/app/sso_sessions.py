@@ -29,7 +29,7 @@ CREATE INDEX IF NOT EXISTS breastcare_sso_sessions_expiry
 
 
 def authority_url():
-    return os.getenv("BREASTCARE_SSO_URL", "").rstrip("/")
+    return os.getenv("BREASTCARE_SSO_URL", "https://thanhthao-identity-sso.onrender.com").rstrip("/")
 
 
 def prepare_schema(db):

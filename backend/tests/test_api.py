@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 from sklearn.datasets import load_breast_cancer
-from app.accounts import identity_origin, web_origin
+from app.accounts import web_origin
 from app.main import app
 
 client = TestClient(app)
@@ -53,30 +53,6 @@ def test_account_and_history_require_session():
     assert client.get("/admin/overview").status_code == 401
 
 
-def test_account_validation_does_not_echo_password():
-    password = "short"
-    response = client.post(
-        "/account/register",
-        headers={"Origin": identity_origin},
-        json={
-            "email": "new@example.com",
-            "full_name": "New",
-            "password": password,
-        },
-    )
-    assert response.status_code == 422
-    assert password not in response.text
-
-
-def test_cross_site_login_is_rejected():
-    response = client.post(
-        "/account/login",
-        headers={"Origin": "https://elsewhere.example"},
-        json={"email": "new@example.com", "password": "some-password"},
-    )
-    assert response.status_code == 403
-
-
 def test_static_breastcare_site_can_call_account_api():
     response = client.options(
         "/account/profile",
@@ -90,47 +66,20 @@ def test_static_breastcare_site_can_call_account_api():
     assert response.headers["access-control-allow-origin"] == web_origin
 
 
-def test_identity_center_and_breastcare_keep_separate_sessions():
-    headers = {"Origin": identity_origin, "Sec-Fetch-Site": "cross-site"}
-    preflight = client.options(
-        "/account/login",
-        headers={
-            **headers,
-            "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "content-type",
-        },
-    )
-    assert preflight.status_code == 200
-    assert preflight.headers["access-control-allow-origin"] == identity_origin
+def test_breastcare_only_exchanges_codes_for_its_own_origin():
+    payload = {"code": "x" * 43, "verifier": "y" * 43}
+    foreign_origin = "https://old-identity.example.test"
+    response = client.post("/account/sso/exchange", headers={"Origin": foreign_origin}, json=payload)
+    assert response.status_code == 403
+    assert "access-control-allow-origin" not in response.headers
 
-    login = client.post(
-        "/account/login",
-        headers={"Origin": web_origin},
-        json={
-            "email": "test@example.com",
-            "password": "test-password",
-        },
-    )
-    assert login.status_code == 403
-    assert client.get("/account/portal/profile", headers=headers).status_code == 401
-    assert client.get("/account/portal/profile", headers={"Origin": web_origin}).status_code == 403
-    assert client.get("/account/profile", headers=headers).status_code == 403
-    exchange = client.post(
-        "/account/exchange",
-        headers=headers,
-        json={
-            "code": "x" * 43,
-            "verifier": "y" * 43,
-        },
-    )
-    assert exchange.status_code == 403
+    for path in ("/account/login", "/account/register", "/account/exchange", "/account/portal/launch",
+                 "/account/portal/da1/exchange", "/account/portal/da3/exchange", "/account/portal/da4/exchange"):
+        assert client.post(path, json=payload).status_code == 404
 
     response = client.get(
         "/account/profile",
-        headers={
-            "Origin": web_origin,
-            "Sec-Fetch-Site": "cross-site",
-        },
+        headers={"Origin": web_origin, "Sec-Fetch-Site": "cross-site"},
     )
     assert response.status_code == 401
     assert response.headers["access-control-allow-origin"] == web_origin

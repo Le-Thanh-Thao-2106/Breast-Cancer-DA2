@@ -41,8 +41,7 @@ async function completeLaunch() {
 
     await accountRequest("sso/exchange", { code, verifier: attempt.verifier });
     sessionStorage.removeItem(BREASTCARE_REAUTH_KEY);
-    sessionStorage.setItem("bc_launch_completed", "1");
-    location.replace("index.html");
+    location.replace("/");
 }
 
 const launch = location.hash ? completeLaunch : prepareLaunch;

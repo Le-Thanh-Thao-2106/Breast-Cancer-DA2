@@ -74,13 +74,9 @@ async function accountRequest(path, body) {
         throw error;
     }
     if (data.session_token && activeSessionToken() === requestToken) {
-        const cached = readVerifiedProfile(requestToken);
         sessionStorage.setItem(BREASTCARE_SESSION_KEY, data.session_token);
         pageSessionToken = data.session_token;
         sessionStorage.removeItem(BREASTCARE_PROFILE_KEY);
-        if (path === "password" && (breastCareUser || cached)) {
-            storeVerifiedProfile(data.session_token, breastCareUser || cached.user);
-        }
     }
     return data;
 }
@@ -181,7 +177,7 @@ function refreshProfileIfNeeded(token, cached) {
 }
 
 function initBreastCare() {
-    if (document.body.hasAttribute("data-account-launch") || location.pathname === "/") return;
+    if (document.body.hasAttribute("data-account-launch")) return;
     const token = activeSessionToken();
     if (!token) {
         returnToSignIn();

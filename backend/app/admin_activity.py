@@ -20,8 +20,6 @@ Admin = Annotated[dict, Depends(verify_admin)]
 
 
 def member_source(db) -> str:
-    if not sso_sessions.authority_url():
-        return "breastcare_private.accounts"
     sso_sessions.prepare_schema(db)
     return """(
         SELECT id, full_name, email, created_at FROM breastcare_private.sso_members

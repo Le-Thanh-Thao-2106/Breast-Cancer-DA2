@@ -11,14 +11,11 @@ from psycopg.errors import CheckViolation, UniqueViolation
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, StrictInt
 from .admin_activity import router as admin_activity_router
-from .da3_identity import router as da3_identity_router
-from .da4_identity import router as da4_identity_router
-from .da1_identity import router as da1_identity_router
+from .da3_reporting import router as da3_reporting_router
 from .shared_experiments import router as shared_experiments_router
 from .accounts import (
     database,
     identity,
-    identity_origin,
     require_admin,
     require_browser_origin,
     router as account_router,
@@ -61,7 +58,7 @@ app = FastAPI(
 )
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[web_origin, identity_origin],
+    allow_origins=[web_origin],
     allow_credentials=False,
     allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
@@ -567,8 +564,6 @@ async def handle_request_validation(request: Request, exc: RequestValidationErro
 
 
 app.include_router(account_router)
-app.include_router(da3_identity_router)
-app.include_router(da4_identity_router)
-app.include_router(da1_identity_router)
+app.include_router(da3_reporting_router)
 app.include_router(shared_experiments_router)
 app.include_router(admin_activity_router)
